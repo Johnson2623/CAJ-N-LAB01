@@ -1,0 +1,11 @@
+name = "cajon-voice"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+[vars]
+ALLOWED_ORIGIN = "https://YOUR-ACCOUNT.github.io"
+COACH_TEXT_MODEL = "gemini-helium"
+
+[[ratelimits]]
+name = "COACH_LIMIT"
+namespace_id = "8317"
+simple = { limit = 30, period = 60 }
