@@ -1,6 +1,12 @@
 Cajón Lab Gemini AI 真人感語音教練版
 ===================================
 
+Windows 使用者請先讀
+在「下載」資料夾中，對整個 ZIP 檔按右鍵，選「全部解壓縮」，再按「解壓縮」。
+請從解壓後的普通資料夾執行 Start-Windows.cmd，不要直接雙擊 ZIP 內的啟動檔。
+若看到 MODULE_NOT_FOUND 和 Temp 路徑，請將整個 ZIP 重新解壓到新的資料夾。
+請確認 Start-Windows.cmd、start.mjs、worker.mjs 與 index.html 都在同一資料夾。
+
 一、先試聽一小段
 1. 解壓縮完整工具包，保留 index.html、start.mjs、worker.mjs 在同一資料夾。
 2. 請先安裝 Node.js 22 或更新的 LTS 版本 https://nodejs.org/ 。不需要 npm install。
