@@ -11,9 +11,27 @@
 #track p{margin-bottom:0;line-height:1.65}
 #name{overflow-wrap:anywhere;flex:1;min-width:115px}
 #upload{color:var(--b)}
+#levels{display:flex;gap:5px;margin-bottom:10px}#levels button{flex:1;padding:7px 0;font-size:13px;white-space:pre-line}button:disabled{opacity:.45}#levels .chosen{background:#ff805d;color:#211918}#hud,#award{color:#ffd181;text-align:center;font-size:14px;line-height:1.8}#coach,#game{background:#12131a;padding:12px;border-radius:14px;margin-bottom:14px}#coach .row{flex-wrap:wrap;font-size:14px}#coach button{padding:7px 10px}#coach input{width:auto}#game small{display:block;text-align:center;font-size:12px}#award:empty{display:none}
+.coursebar{flex-wrap:wrap;margin-bottom:20px}
+.coursebar h1{margin-bottom:0}
+.pickers{display:flex;gap:10px;align-items:flex-end}
+.pickers label{display:grid;gap:6px;color:var(--m);font-size:13px}
+.pickers select{height:44px;background:#20212c;border-radius:11px;cursor:pointer;font-size:16px;font-weight:600}
+#tier{color:var(--b);width:104px;border-color:#38746f}
+#course{width:236px}
+.grid span.down{color:white;font-weight:700}
+.grid.dense i{height:32px;font-size:15px;border-radius:6px}
+.grid.dense{row-gap:5px!important}
+.grid.dense .now{outline-offset:0}
+#box .currentLesson{color:var(--b);border:1px solid #38746f}
+#box button small{font-size:12px}
+#box button.lessonRow{justify-content:space-between;text-align:left}
+@media(max-width:520px){.pickers{width:100%;display:grid;grid-template-columns:94px minmax(0,1fr)}#tier,#course{width:100%;min-width:0;font-size:14px}.pickers label{min-width:0}.coursebar{gap:14px}}
 </style>
 <header><strong class=row><svg width="38" height="40" viewBox="0 0 38 40"><path fill="#ff805d" d="M2 7L24 2 36 7V33L14 38 2 32Z"/><path stroke="#17171d" stroke-width="3" fill="none" d="M2 7L14 12 36 7M14 12V38M21 18V29M27 15V26"/></svg>Cajón Lab</strong><nav><button onclick="closeBox()">練習室</button><button onclick="courses()">課程列表</button><button onclick="records()">學習紀錄</button></nav><button id=guide onclick="help()">ⓘ　操作說明</button></header>
-<main><div class=row><div><em id=number></em><h1 id=title></h1></div><button onclick="courses()">切換課程 ⌄</button></div>
+<main><div class="row coursebar"><div><em id=number></em><h1 id=title></h1></div><div class=pickers>
+<label>課程程度<select id=tier><option value="" disabled hidden>選擇程度</option><option value="0">初階</option><option value="1">中階</option><option value="2">高階</option></select></label>
+<label>選擇課程<select id=course></select></label></div></div>
 <div id=track>
 <div class=row><label>內建示範曲　<select id=demo style="width:min(230px,65vw)"></select></label><button id=listen style="color:#171821;background:var(--b)">▶ 聽示範</button></div>
 <p id=goal style="color:#ffd29c;border-bottom:1px solid #41414b;padding-bottom:12px;margin-bottom:12px"></p>
@@ -52,6 +70,8 @@
 <g id=targets></g></svg>
 <div class=keys><button data-hit=B><kbd>F</kbd>低音 Bass</button><button data-hit=S><kbd>J</kbd>高音 Slap</button></div></section>
 <section><div class=tabs><button class=active>聆聽示範</button><button>跟打練習</button><button>節奏挑戰</button></div>
+<div hidden id=coach><div class=row><b id=ahead></b><label><input type=checkbox id=guideSound> 示範鼓聲</label><button onclick="speed(Math.round(nativeBpm()*.7)-$('bpm').value)">慢練 70%</button></div></div>
+<div hidden id=game><div id=levels></div><div id=hud></div><div id=award></div><small>Perfect +100　Good +60　Miss −50 並扣一顆心</small></div>
 <div class=row><h3>節奏譜</h3><small id=meter>4 / 4 拍</small></div><div class=grid id=grid></div>
 <div class="row tempo"><b>速度</b><button onclick="speed(-5)">−</button><input aria-label="速度" type=range min=40 max=220 step=1 value=80 id=bpm><button onclick="speed(5)">+</button><b id=value>80 BPM</b></div>
 <div class=row><button class="switch y" id=clicker>節拍器<i></i></button><button class="switch y" id=music>♫ 伴奏<i></i></button><button class="switch y" id=loop>循環<i></i></button></div>
@@ -82,7 +102,7 @@ function selected(){return library.find(a=>a[1]===$('sig').value)}
 function setDemo(){
 let a=selected()
 $('demo').value=library.indexOf(a)
-song.src=a[5];lesson=a[3];$('bpm').value=a[2];speed(0)
+song.src=a[5];if(!tier)lesson=a[3];$('bpm').value=a[2];speed(0)
 $('music').classList.add('y');draw()
 }
 $('demo').onchange=()=>{
@@ -104,35 +124,163 @@ function voice(f,end,d,v,n=false){let o=n?ctx.createBufferSource():ctx.createOsc
 if(n){o.buffer=noise;let filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=f;o.connect(filter).connect(g)}else{o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(end,t+d*.43);o.connect(g)}
 g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,t+d);g.connect(ctx.destination);o.start();o.stop(t+d)}
 if(k=='B'){voice(165,69,.41,.85);voice(780,0,.075,.5,true)}else if(k=='S'){voice(350,190,.12,.45);voice(3400,0,.21,.94,true)}else voice(k, k,.055,.19)}
-function strike(k,user=false){if(user||mode===0)sound(k);$(k).animate([{transform:'scale(1.32)',filter:'brightness(2)'},{transform:'scale(1)'}],260)
+let stage=0,life,combo,best,points,perfect,grades={},freeSpeed=80,trackKey=''
+try{grades=JSON.parse(localStorage.cajonStars||'{}')}catch{}
+function nativeBpm(){return custom?+$('original').value:selected()[2]}
+function barsGoal(){return stage===4?8:4}
+function hud(){
+ $('hud').textContent='♥'.repeat(life)+'♡'.repeat(5-life)+'　'+points+' 分　'+combo+' Combo'
+}
+function options(){
+ $('coach').hidden=mode!==1;$('game').hidden=mode!==2
+ $('ahead').textContent='下一擊將在預備拍顯示'
+ document.querySelectorAll('.tempo button,.tempo input').forEach(x=>x.disabled=mode===2)
+ if(mode!==2)return
+ const key=JSON.stringify([custom?sourceFile?.name:selected()[0],$('sig').value,smart()?$('level').value:lesson,smart()?'auto':tier?'tier'+tier:'lesson'])
+ if(key!==trackKey){stage=0;trackKey=key}
+ const medals=grades[key]||[]
+ $('levels').replaceChildren()
+ ;[60,80,100,120,nativeBpm()].forEach((v,i)=>{
+ let b=document.createElement('button')
+ b.disabled=i>0&&!medals[i-1];b.classList.toggle('chosen',stage===i)
+ b.textContent=(i===4?'原速':v)+'\n'+(b.disabled?'🔒':medals[i]?'★'.repeat(medals[i]):'第'+(i+1)+'關')
+ b.onclick=()=>{stage=i;stop()};$('levels').append(b)
+ if(stage===i){$('bpm').value=v;$('value').textContent=v+' BPM'}
+ })
+ $('hud').textContent='第 '+(stage+1)+' 關 · '+barsGoal()+' 小節 · 5 顆心 · 80% 過關'
+ $('award').textContent=''
+}
+function hint(n){
+ for(let j=Math.max(n,0);j<Math.min(limit(),Math.max(n,0)+N);j++){
+ let k=notesAt(j)[j%N]
+ if(k!=='-'){
+ $('ahead').textContent='下一擊　'+(k==='B'?'右手低音 F':'左手高音 J')
+ $('ahead').style.color=k==='B'?'var(--c)':'var(--b)';return}
+ }
+ $('ahead').textContent='收尾休止'
+}
+function lose(extra){
+ life=Math.max(0,life-1);points=Math.max(0,points-50);combo=0;hud()
+ $('status').textContent='Miss · '+extra+'　−50'
+ if(!life){stop();$('status').textContent='生命用完，請再試一次';$('award').textContent='本次 '+points+' 分 · 最長連擊 '+best}
+}
+function finishLevel(percent){
+ let stars=percent>=95?3:percent>=90?2:percent>=80?1:0
+ let medals=grades[trackKey]||[]
+ if(stars){
+ medals[stage]=Math.max(medals[stage]||0,stars);grades[trackKey]=medals
+ try{localStorage.cajonStars=JSON.stringify(grades)}catch{}
+ options()
+ }
+ $('award').textContent=(stars?'🏅 '+'★'.repeat(stars)+(stage===4?' 全部通關':' 下一關已解鎖'):'再接再厲')+' · '+points+' 分 · Perfect '+perfect+' · 最長連擊 '+best
+}
+
+function strike(k,user=false){if(user||mode===0||mode===1&&$('guideSound').checked)sound(k);$(k).animate([{transform:'scale(1.32)',filter:'brightness(2)'},{transform:'scale(1)'}],260)
 if(!user){
 let hand=document.createElementNS('http://www.w3.org/2000/svg','text')
 hand.textContent=smart()?(k==='B'?'右':'左'):'✋';hand.setAttribute('fill','white');hand.setAttribute('font-size',46);hand.setAttribute('x',-24);hand.setAttribute('y',40);hand.style.pointerEvents='none'
-$(k).parentElement.append(hand);hand.animate([{transform:'translateY(0)'},{transform:'translateY(34px)',opacity:0}],340).onfinish=()=>hand.remove();return}
+$(k).parentElement.append(hand);hand.animate([{transform:'translateY(0)'},{transform:'translateY(34px)',opacity:0}],isAdvanced()?Math.min(340,step*1.3):340).onfinish=()=>hand.remove();return}
 let msg=k=='B'?'低音 · 掌心輕敲後回彈':'高音 · 指腹拍擊上緣'
 if(running&&mode){let pos=(performance.now()-start)/step,n=Math.round(pos),delta=(pos-n)*step
 if(n<0)msg='準備開始…'
 else if(n>=limit())return
-else if(notesAt(n)[n%N]!=k||hits.has(n)||Math.abs(delta)>step*.43){miss++;msg='再聽一拍，注意音色和空拍'}
-else{hits.add(n);score++;msg=Math.abs(delta)<80?'漂亮！節拍準確':delta<0?'稍快了一點':'稍慢了一點'}}
+else{
+ let target=notesAt(n)[n%N],error=hits.has(n)?'重複敲擊':target==='-'?'空拍，先等一下':target!==k?(target==='B'?'請敲右手低音':'請敲左手高音'):Math.abs(delta)>step*.43?(delta<0?'太快':'太慢'):''
+ if(error){
+ miss++;msg=error
+ if(mode===2){
+ if(target!=='-'&&!hits.has(n)){hits.add(n);miss--}
+ lose(error);return}
+ }else{
+ hits.add(n);score++
+ let exact=Math.abs(delta)<Math.min(75,step*.24)
+ msg=exact?'漂亮！節拍準確':delta<0?'稍快了一點':'稍慢了一點'
+ if(mode===2){
+ combo++;best=Math.max(combo,best);points+=exact?100:60;if(exact)perfect++
+ msg=(exact?'Perfect':'Good')+'　× '+combo;hud()
+ $('hud').animate([{transform:'scale(1.1)',color:'#53dcd0'},{transform:'scale(1)'}],240)
+ }
+ }
+ }}
 $('status').textContent=msg}
 document.querySelectorAll('[data-hit]').forEach(el=>el.onpointerdown=()=>strike(el.dataset.hit,true))
 document.onkeydown=e=>{if($('box').open||e.repeat)return;if(['KeyF','KeyJ'].includes(e.code))strike(e.code=='KeyF'?'B':'S',true)}
 let beats,div,N,labels
+const tierNames=['初階','中階','高階']
+let tier=0
+const isAdvanced=()=>tier===2&&!smart()
+function pickLesson(nextTier,nextLesson){
+ if($('analyze').disabled){version++;$('analyze').disabled=false;$('result').textContent='已切換到手動課程，需要時可重新分析。'}
+ $('level').value='-1'
+ tier=nextTier
+ lesson=nextLesson
+ draw()
+}
+$('tier').onchange=()=>pickLesson(+$('tier').value,0)
+$('course').onchange=()=>pickLesson(tier,+$('course').value)
+function courseMenus(list){
+ $('tier').value=smart()?'':tier
+ $('course').disabled=!!smart()
+ if(smart()){$('course').replaceChildren(new Option('智慧伴奏中',''));return}
+ $('course').replaceChildren(...list.map(([label],i)=>new Option('0'+(i+1)+'　'+label,i)))
+ $('course').value=lesson
+}
+function intermediate(){
+ const bar=fn=>Array.from({length:beats},(_,i)=>fn(i,i===beats-1)).join('')
+ const tail=k=>'-'.repeat(div-1)+k
+ const beat=k=>k.padEnd(div,'-')
+ const pair=(a,b)=>a+'-'.repeat(div-2)+b
+ return [
+ ['反拍高音',bar(i=>i%2?tail('S'):pair('B','S')),'跟著節拍器點頭，每個大拍的最後一格敲高音。偶數拍先留白，別把高音搶到正拍。'],
+ ['低音雙擊',bar(i=>i%2?beat('S'):beat('BB')),'奇數拍開頭連打兩個低音，敲完立即鬆開手腕。第二下保持清楚，下一拍準時換高音。'],
+ ['延後落點',bar(i=>i%2?pair('S','B'):i===0?beat('B'):tail('B')),'高音後在拍尾補低音。回看鼓譜，遇到空格仍在心裡數拍，不要提早落手。'],
+ ['弱起接拍',bar(i=>i===0?tail('B'):i%2?pair('S','B'):beat('S')),'開頭先聽節拍器，在第一拍最後一格才進入。接到第二拍的高音時，兩擊要等距。'],
+ ['高低音對答',bar(i=>i%2?pair('S','B'):pair('B','S')),'奇數拍低音起、高音收，偶數拍反過來。換拍時連續出現相同音色，要分成兩擊。'],
+ ['句尾留白',bar((i,last)=>last?beat('S'):i%2?tail('B'):pair('B','S')),'最後一拍只敲第一格的高音，讓餘音自然消失。在休止中默數，準備下一輪低音。']
+ ]
+}
+function advanced(){
+ // Each pair is written in sixteenths for simple and compound meters.
+ const unit=(simple,compound)=>div===4?simple:compound
+ const bar=fn=>Array.from({length:beats},(_,i)=>fn(i,i===beats-1)).join('')
+ const low=unit('B---','B-----'),high=unit('S---','S-----')
+ const pulse=i=>i%2?high:low
+ const run=unit('BSBS','BSBSBS'),reverse=unit('SBSB','SBSBSB')
+ const pickup=unit('---B','-----B'),answer=unit('S--B','S----B')
+ const off=unit('-S-B','-S-S-B'),double=unit('BB-S','BB---S')
+ const groove=bar(i=>i%2?answer:unit('B-S-','B-S-S-'))
+ return [
+ ['十六分音符接力',bar(i=>i%2?high:run),'A 句在奇數拍連打，B 句改在偶數拍連打。以大拍為基準，讓每一格等長。',bar(i=>i%2?run:low)],
+ ['跨拍切分',bar(i=>i%2?unit('--S-','---S--'):unit('B--B','B----B')),'拍尾的低音接到下一拍的休止。B 句先等到第一拍最後一格才敲，別在小節線上補音。',bar(i=>i===0?pickup:i%2?answer:off)],
+ ['雙擊換位',bar(i=>i%2?unit('SS-B','SS---B'):double),'A 句在拍頭連打同音，B 句移到拍尾。注意最後兩擊不要擠在一起。',bar(i=>i%2?unit('B-SS','B---SS'):unit('S-BB','S---BB'))],
+ ['錯位重組',bar(i=>i%2?off:unit('B-S-','B-S-S-')),'A 句交替敲奇數格與偶數格，B 句交換順序。開節拍器，聽清落在空格上的大拍。',bar(i=>i%2?unit('B-S-','B-S-S-'):off)],
+ ['跨小節連奏',bar((i,last)=>last?run:pulse(i)),'從 A 句最後一拍連打到 B 句第一拍，跨過小節線時保持速度。第二拍回到疏鬆的節奏。',bar(i=>i===0?run:pulse(i))],
+ ['過門與回拍',groove,'A 句穩住主節奏。B 句最後兩拍以高音起頭，轉到低音起頭，連奏後回到 A 句第一拍。',bar((i,last)=>last?run:i===beats-2?reverse:pulse(i))]
+ ]
+}
+
 function configure(){
 let sig=$('sig').value,[num,den]=sig.split('/').map(Number)
-div=den===8?3:2;beats=div===3?num/3:num;N=beats*div
-labels=Array.from({length:N},(_,i)=>i%div===0?1+Math.floor(i/div):div===2?'&':i%div===1?'啦':'哩')
-$('count').textContent='每小節 '+beats+' 大拍，每拍分 '+div+' 格。BPM 以'+(div===3?'附點四分音符':'四分音符')+'為一拍。數法　'+labels.join(' ')
+beats=den===8?num/3:num
+div=(den===8?3:2)*(isAdvanced()?2:1)
+N=beats*div
+const syllables={2:['','&'],3:['','啦','哩'],4:['','e','&','a'],6:['','&','啦','&','哩','&']}[div]
+labels=Array.from({length:N},(_,i)=>i%div===0?1+Math.floor(i/div):syllables[i%div])
+$('count').textContent='每小節 '+beats+' 大拍，每拍分 '+div+' 格。BPM 以'+(den===8?'附點四分音符':'四分音符')+'為一拍。數法　'+labels.join(' ')
 $('music').disabled=false
 $('music').style.opacity=$('music').disabled?.35:1
 if(!custom)$('name').textContent='伴奏 · '+selected()[0]
-$('goal').textContent=custom?'目前使用匯入的 MP3。選擇示範曲會切回內建伴奏。':'推薦練習 · '+selected()[4]
+$('goal').textContent=custom?'正在使用 MP3 智慧鼓譜。選擇上方課程程度即可保留伴奏，改練指定課程。':'推薦練習 · '+selected()[4]
 $('listen').textContent=custom?'返回示範曲':'▶ 聽示範'
 if(custom)describe()
 }
 $('sig').onchange=()=>{taps=[];$('tap').textContent='跟拍測速';if(!custom)setDemo();else draw()}
 function adapt(){
+if(isAdvanced())return advanced()
+if(tier===1&&!smart())return intermediate()
+return beginner()
+}
+function beginner(){
 if($('sig').value==='4/4')return lessons
 let base=Array.from({length:beats},(_,i)=>i===0||beats===5&&i===3||beats===4&&i===2?'B':'S')
 let fill=f=>base.map((k,i)=>f(k,i).padEnd(div,'-')).join('')
@@ -149,15 +297,25 @@ configure()
 $('grid').style.gridTemplateColumns='36px repeat('+N+',minmax(0,1fr))'
 $('grid').style.gap=N>8?'2px':'4px'
 
-let [name,p,tip]=adapt()[lesson];pattern=p;$('title').textContent=name;$('number').textContent='LESSON 0'+(lesson+1)+'　/　06';$('tip').textContent=tip
-arrange();renderGrid(notesAt(0))
+const list=adapt()
+courseMenus(list)
+let [name,p,tip,second]=list[lesson]
+pattern=p
+$('title').textContent=name
+$('number').textContent=tierNames[tier]+'　/　課程 0'+(lesson+1)+'　/　06'
+$('tip').textContent=tip
+if(!smart()){
+ const focus=['先跟節拍器穩住大拍，再交替練習低音與高音。','留意拍尾和空格。建議先以 60 BPM 跟打，再逐步加速。','每兩小節一輪，A、B 句交替。先以 45 BPM 練習，每拍平均分成 '+div+' 格。']
+ $('goal').textContent=(custom?'MP3 伴奏 · ':'')+tierNames[tier]+'練習　'+focus[tier]
+}
+arrange();if(second)arr=[p,second];renderGrid(notesAt(0))
 if(smart()){
  $('title').textContent='智慧伴奏 · '+$('level').selectedOptions[0].text
  $('number').textContent='CAJÓN LAB　/　SMART'
  $('tip').textContent='橘色 B 用右手掌，綠色 S 用左手指腹。先聽一遍，再跟著每小節變化的鼓譜練習。'
 }
 stop()}
-function stop(){clearTimeout(timer);if(running&&smart())renderGrid(notesAt(0));custom?.pause();running=false;song.pause();$('play').textContent='▶　'+['播放示範','開始跟打','開始挑戰'][mode];$('status').textContent=['先聽聽看，觀察亮起的鼓面位置','預備一小節後，跟著亮起的格子敲擊','連打四小節，挑戰 90% 準確率'][mode];$('meter').textContent=$('sig').value+' 拍';document.querySelectorAll('.now').forEach(x=>x.classList.remove('now'))}
+function stop(){clearTimeout(timer);options();if(running&&arr.length)renderGrid(notesAt(0));custom?.pause();running=false;song.pause();$('play').textContent='▶　'+['播放示範','開始跟打','開始挑戰'][mode];$('status').textContent=['先聽聽看，觀察亮起的鼓面位置','預備一小節後，跟著亮起的格子敲擊','跟著鼓面敲擊，漏拍或錯拍會扣心'][mode];$('meter').textContent=$('sig').value+' 拍'+(isAdvanced()?' · A 句 → B 句':'');document.querySelectorAll('.now').forEach(x=>x.classList.remove('now'))}
 let custom=null,taps=[]
 let features=null,version=0,sourceFile,arr=[],expected=0
 const smart=()=>custom&&features&&+$('level').value>=0
@@ -265,8 +423,23 @@ function arrange(){
 }
 function notesAt(n){return arr[Math.floor(n/N)%arr.length]||pattern}
 function renderGrid(p){
-$('grid').innerHTML='<b></b>'+labels.map(x=>'<span>'+x+'</span>').join('')+['B','S'].map((k,i)=>'<b style="color:var(--'+(i?'b':'c')+')">'+(i?'高音':'低音')+'</b>'+[...p].map(x=>'<i style="--tone:var(--'+(i?'b':'c')+')" class="'+(x==k?'on':'')+'">'+(x==k?k:'·')+'</i>').join('')).join('')
- if(smart())$('grid').innerHTML+='<b>手勢</b>'+[...p].map(k=>'<span>'+(k==='B'?'右':k==='S'?'左':'·')+'</span>').join('')
+ const grid=$('grid')
+ const width=N>12?Math.ceil(beats/2)*div:N
+ grid.classList.toggle('dense',N>12)
+ grid.style.gridTemplateColumns='36px repeat('+width+',minmax(0,1fr))'
+ let html=''
+ for(let first=0;first<N;first+=width){
+  const slice=[...p.slice(first,first+width)]
+  const row=(label,items)=>'<b style="grid-column:1">'+label+'</b>'+items.join('')
+  html+=row('',slice.map((_,i)=>'<span class="'+(i%div?'':'down')+'">'+labels[first+i]+'</span>'))
+  for(let k of ['B','S']){
+   const color=k==='B'?'var(--c)':'var(--b)'
+   html+=row('<span style="color:'+color+'">'+(k==='B'?'低音':'高音')+'</span>',slice.map((x,i)=>
+    '<i data-slot="'+(i+first)+'" style="--tone:'+color+'" class="'+(x===k?'on':'')+'">'+(x===k?k:'·')+'</i>'))
+  }
+  if(smart())html+=row('手勢',slice.map(k=>'<span>'+(k==='B'?'右':k==='S'?'左':'·')+'</span>'))
+ }
+ grid.innerHTML=html
 }
 $('analyze').onclick=analyze
 $('level').onchange=()=>{if(!features&&+$('level').value>=0)return analyze();draw()}
@@ -275,7 +448,7 @@ function practice(which,slow=false){
  document.querySelectorAll('.tabs button')[which].click()
  $('bpm').value=Math.round($('original').value*(slow?.7:1));speed(0)
  $('music').classList.add('y')
- if(which===1)$('loop').classList.remove('y')
+ if(which===1)$('loop').classList.add('y')
  $('play').click()
  $('grid').scrollIntoView({block:'center',behavior:'smooth'})
 }
@@ -284,12 +457,13 @@ const preview=$('preview')
 function lengthBars(){return Math.floor(Math.min(+$('bars').value,(preview.duration-Number($('offset').value))*$('original').value/(60*beats)+.001))}
 function describe(){
 let n=lengthBars()
-$('info').textContent=n>0?'練習範圍　'+Number($('offset').value).toFixed(2)+' – '+(Number($('offset').value)+60*beats*n/$('original').value).toFixed(2)+' 秒，共 '+n+' 小節。挑戰固定四小節，短段落會重播。':'請選擇至少可播放一個完整小節的起點。'
+$('info').textContent=n>0?'練習範圍　'+Number($('offset').value).toFixed(2)+' – '+(Number($('offset').value)+60*beats*n/$('original').value).toFixed(2)+' 秒，共 '+n+' 小節。挑戰前四關各四小節，原速關八小節，短段落會重播。':'請選擇至少可播放一個完整小節的起點。'
+if(n===1&&isAdvanced())$('info').textContent+=' 高階單次練習會將這一小節播放兩遍，分別練 A、B 句。'
 }
 function resetTrack(){
 version++;features=null;arr=[];sourceFile=null;$('analyze').disabled=false;$('level').value='-1';$('result').textContent=''
 stop();preview.pause();if(custom){custom.pause();URL.revokeObjectURL(custom.src)}
-custom=null;preview.removeAttribute('src');preview.load();$('panel').hidden=true;$('name').textContent='使用內建伴奏';$('bpm').value=80;speed(0);taps=[];configure()
+custom=null;preview.removeAttribute('src');preview.load();$('panel').hidden=true;$('name').textContent='使用內建伴奏';$('bpm').value=80;speed(0);taps=[];draw()
 }
 $('resetTrack').onclick=()=>{resetTrack();setDemo()}
 $('upload').onclick=()=>$('file').click()
@@ -314,7 +488,11 @@ $('tap').textContent=taps.length<4?'繼續點拍 '+taps.length+'/4':'跟拍測�
 if(taps.length>=4){$('original').value=60000*(taps.length-1)/(t-taps[0]);originalSpeed()}}
 $('mark').onclick=()=>{$('offset').value=preview.currentTime.toFixed(2);preview.pause();stop();draw()}
 $('bars').onchange=$('offset').onchange=()=>{stop();$('offset').value=Math.max(0,+$('offset').value);draw()}
-function limit(){return mode==2?4*N:custom&&!$('loop').classList.contains('y')?N*lengthBars():$('loop').classList.contains('y')?Infinity:N}
+function limit(){
+ if(mode===2)return barsGoal()*N
+ if($('loop').classList.contains('y'))return Infinity
+ return N*Math.max(isAdvanced()?2:1,custom?lengthBars():1)
+}
 function backing(restart=false){
 if(custom){
 custom.pause()
@@ -327,31 +505,59 @@ return}
 song.pause();if(!$('music').disabled&&running&&$('music').classList.contains('y')){song.currentTime=Math.max(0,(performance.now()-start)/step)%(4*N)*60/div/selected()[2];song.playbackRate=$('bpm').value/selected()[2];song.play().catch(()=>{})}}
 function tick(){
 if(!running)return
+if(mode&&index>0&&notesAt(index-1)[(index-1)%N]!=='-'&&!hits.has(index-1)){
+ if(mode===2){lose('漏拍');if(!running)return}
+ else $('status').textContent='漏了一擊，跟著下一個提示繼續'
+}
+if(mode===1)hint(index+1)
 if(index>=limit()){
 let total=expected,percent=Math.round(100*score/(total+miss));stop()
-if(mode){let line=$('sig').value+' '+(smart()?'智慧伴奏 '+$('level').selectedOptions[0].text:adapt()[lesson][0])+' · '+$('bpm').value+' BPM · '+percent+'%';historyData.unshift(line);try{localStorage.cajon=JSON.stringify(historyData.slice(0,50))}catch{}
+if(mode===2)finishLevel(percent)
+if(mode){let line=(smart()?'':tierNames[tier]+' ')+(mode===2?'挑戰第'+(stage+1)+'關 ':'跟打 ')+$('sig').value+' '+(smart()?'智慧伴奏 '+$('level').selectedOptions[0].text:adapt()[lesson][0])+' · '+$('bpm').value+' BPM · '+percent+'%';historyData.unshift(line);try{localStorage.cajon=JSON.stringify(historyData.slice(0,50))}catch{}
 $('status').textContent='命中 '+score+' / '+total+'　多敲 '+miss+'　準確率 '+percent+'%'}return}
 if(index%div==0&&($('clicker').classList.contains('y')||index<0))sound(index%N?850:1350)
 if(index<0)$('status').textContent='預備　'+Math.ceil(-index/div)
 else{if(!custom&&!index)backing();if(custom&&index%(N*lengthBars())==0)backing(true)
 if(custom&&index>0&&index%N===0&&index%(N*lengthBars())&&$('music').classList.contains('y')&&!custom.paused){let drift=(custom.currentTime-$('offset').value-(index%(N*lengthBars()))*60/div/$('original').value)/custom.playbackRate;if(Math.abs(drift)<.5)start-=drift*1000}
 if(!index)$('status').textContent=mode?'換你了！':'跟著數字數大拍'
-$('meter').textContent='第 '+(1+Math.floor(index/N))+' 小節'+(mode==2?' / 4':'')
-if(index%N===0&&smart())renderGrid(notesAt(index))
-document.querySelectorAll('.grid i').forEach((e,i)=>e.classList.toggle('now',i%N==index%N))
+$('meter').textContent='第 '+(1+Math.floor(index/N))+' 小節'+(mode==2?' / '+barsGoal():'')+(isAdvanced()?(Math.floor(index/N)%2?' · B 句':' · A 句'):'')
+if(index%N===0&&arr.length)renderGrid(notesAt(index))
+document.querySelectorAll('.grid i').forEach((e,i)=>e.classList.toggle('now',+e.dataset.slot===index%N))
 let k=notesAt(index)[index%N];if(k!='-'){expected++;strike(k)}}
 index++;timer=setTimeout(tick,Math.max(0,start+step*index-performance.now()))}
 $('play').onclick=()=>{if(running)return stop();preview.pause()
 if(custom&&!(lengthBars()>0)){$('status').textContent='請將樂曲起點往前移，保留至少一小節';return}
+life=5;combo=best=points=perfect=0;if(mode===2){$('award').textContent='';hud()}
 expected=score=miss=0;hits=new Set;running=true;$('play').textContent="■　停止";step=60000/div/$('bpm').value;index=mode?-N:0;start=performance.now()-index*step;tick()}
-function speed(n){$('bpm').value=+$('bpm').value+n;$('value').textContent=$('bpm').value+' BPM';stop()}
+function speed(n){if(mode===2)freeSpeed=+$("bpm").value;$('bpm').value=+$('bpm').value+n;$('value').textContent=$('bpm').value+' BPM';stop()}
 $('bpm').oninput=()=>speed(0)
 document.querySelectorAll('.switch').forEach(e=>e.onclick=()=>{e.classList.toggle('y');if(e.id=='music'&&index>0)backing();if(e.id=='loop'&&running)stop()})
-document.querySelectorAll('.tabs button').forEach((e,i)=>e.onclick=()=>{document.querySelector('.active').classList.remove('active');e.classList.add('active');mode=i;$('loop').disabled=i==2;$('loop').style.opacity=i==2?.35:1;stop()})
+document.querySelectorAll('.tabs button').forEach((e,i)=>e.onclick=()=>{document.querySelector('.active').classList.remove('active');e.classList.add('active');if(mode!==2&&i===2)freeSpeed=+$('bpm').value
+if(mode===2&&i!==2){$('bpm').value=freeSpeed;$('value').textContent=freeSpeed+' BPM'}
+mode=i;if(i===1)$('loop').classList.add('y');$('loop').disabled=i==2;$('loop').style.opacity=i==2?.35:1;stop()})
 function closeBox(){$('box').close()}
 function modal(t,html){stop();$('box').innerHTML='<h3>'+t+'</h3>'+html+'<button onclick="closeBox()">返回練習室</button>';$('box').showModal()}
-function courses(){modal('課程列表',adapt().map(([n],i)=>'<button onclick="document.getElementById(&quot;level&quot;).value=-1;lesson='+i+';draw();closeBox()">0'+(i+1)+'　'+n+(i==lesson?' ✓':'')+'</button>').join(''))}
+function courses(){
+ modal('課程列表','<p>選擇程度後，點選課程即可開始。課程會配合目前的 '+$('sig').value+' 拍。</p><select aria-label="課程程度" id=catalogTier></select><div id=catalog></div>')
+ tierNames.forEach((name,i)=>$('catalogTier').add(new Option(name,i)))
+ $('catalogTier').value=tier
+ function showLessons(){
+  let t=+$('catalogTier').value
+  let list=t===0?beginner():t===1?intermediate():advanced()
+  $('catalog').replaceChildren()
+  list.forEach(([name],i)=>{
+   let item=document.createElement('button')
+   let active=!smart()&&t===tier&&i===lesson
+   item.className='lessonRow'+(active?' currentLesson':'')
+   item.innerHTML='0'+(i+1)+'　'+name+'<small>'+(active?'練習中':t===2?'A＋B':'單小節')+'</small>'
+   item.onclick=()=>{pickLesson(t,i);closeBox()}
+   $('catalog').append(item)
+  })
+ }
+ $('catalogTier').onchange=showLessons
+ showLessons()
+}
 function records(){modal('學習紀錄','<p>完成挑戰或關閉循環完成跟打後，自動記錄在此裝置。</p>');for(let line of historyData.slice(0,10)){let p=document.createElement('p');p.textContent=line;$('box').insertBefore(p,$('box').lastChild)}}
-function help(){modal('操作說明','<p>按 F 或點橘色 B 敲低音，按 J 或點綠色 S 敲高音。每格是八分音符，數字表示大拍起點，圓點表示休止。</p><p>選擇內建示範曲會載入推薦課程及速度。先聽示範，再選跟打。預備一小節後自行敲擊。調速會重置練習。關閉循環可練一小節或所選 MP3 段落，挑戰則固定四小節。</p><p>準確率為命中數除以目標數加多敲次數的總和。只評估螢幕或鍵盤輸入。建議使用有線耳機減少延遲。</p>')}
+function help(){modal('操作說明','<p>按 F 或點橘色 B 敲低音，按 J 或點綠色 S 敲高音。初階和中階每格是八分音符，高階每格是十六分音符，數字表示大拍起點，圓點表示休止。</p><p>以「課程程度」選擇初階、中階或高階。高階在兩小節間交替，請先從慢速練起。匯入 MP3 後，選課會改用課程鼓譜配合原曲，選「編排難度」可切回智慧伴奏。先聽示範，再選跟打。預備一小節後自行敲擊。調速會重置練習。關閉循環可練一輪課程或所選 MP3 段落，挑戰前四關各四小節，原速關八小節。準確率達 80%、90%、95% 分別獲一、二、三星。</p><p>準確率為命中數除以目標數加多敲次數的總和。只評估螢幕或鍵盤輸入。建議使用有線耳機減少延遲。</p>')}
 setDemo()
 </script></html>
